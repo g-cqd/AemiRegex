@@ -13,7 +13,7 @@ let strictSettings: [SwiftSetting] = [
 let kernelSettings: [SwiftSetting] = strictSettings + [.strictMemorySafety()]
 
 let packageDependencies: [Package.Dependency] = [
-    .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "4a09fe9f7d8a0d3d3b0b406456e842eb7064a654")
+    .package(url: "https://github.com/g-cqd/Aemi.git", revision: "3086356640a9d5128a5fb460058c84c8ef1e7530")
 ]
 
 let package = Package(
@@ -27,14 +27,14 @@ let package = Package(
         .target(
             name: "AemiRegex",
             dependencies: [
-                .product(name: "AemiKernels", package: "aemi"), .product(name: "AemiKernel", package: "aemi"),
-                .product(name: "AemiUnicode", package: "aemi"), .product(name: "AemiRuntime", package: "aemi")
+                .product(name: "AemiKernels", package: "Aemi"), .product(name: "AemiKernel", package: "Aemi"),
+                .product(name: "AemiUnicode", package: "Aemi"), .product(name: "AemiRuntime", package: "Aemi")
             ],
             swiftSettings: kernelSettings
         ),
         .testTarget(
             name: "AemiRegexTests",
-            dependencies: ["AemiRegex", .product(name: "AemiKernel", package: "aemi")],
+            dependencies: ["AemiRegex", .product(name: "AemiKernel", package: "Aemi")],
             resources: [.copy("Resources")],
             swiftSettings: strictSettings
         )
