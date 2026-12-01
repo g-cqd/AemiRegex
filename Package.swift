@@ -13,7 +13,7 @@ let strictSettings: [SwiftSetting] = [
 let kernelSettings: [SwiftSetting] = strictSettings + [.strictMemorySafety()]
 
 let packageDependencies: [Package.Dependency] = [
-    .package(url: "https://github.com/g-cqd/Aemi.git", revision: "1171f9704d6558adf8c9d962736f9569baf88f8f")
+    .package(url: "https://github.com/g-cqd/Aemi.git", revision: "217fd6501e445d61f28d32985a15337b6d23c83e")
 ]
 
 let package = Package(
