@@ -88,6 +88,16 @@ public indirect enum SymbolicRegex: Hashable, Sendable {
         }
 
         public var isEmpty: Bool { (w0 | w1 | w2 | w3) == 0 }
+
+        /// The bytes in either mask.
+        public func union(_ other: Self) -> Self {
+            Self(w0: w0 | other.w0, w1: w1 | other.w1, w2: w2 | other.w2, w3: w3 | other.w3)
+        }
+
+        /// The bytes in both masks.
+        public func intersection(_ other: Self) -> Self {
+            Self(w0: w0 & other.w0, w1: w1 & other.w1, w2: w2 & other.w2, w3: w3 & other.w3)
+        }
     }
 
     // MARK: - Smart Constructors (Canonical Simplification Keeping Derivative State Space Finite!)
@@ -117,28 +127,26 @@ public indirect enum SymbolicRegex: Hashable, Sendable {
     }
 
     public static func makeUnion(_ a: SymbolicRegex, _ b: SymbolicRegex) -> SymbolicRegex {
-        if a == b { return a }
-        switch (a, b) {
-            case (.emptySet, _): return b
-            case (_, .emptySet): return a
-            case (.complement(.emptySet), _), (_, .complement(.emptySet)): return .complement(.emptySet)
-            case (.byteSet(let m1), .byteSet(let m2)):
-                return .byteSet(ByteMask256(w0: m1.w0 | m2.w0, w1: m1.w1 | m2.w1, w2: m1.w2 | m2.w2, w3: m1.w3 | m2.w3))
-            default: return .union(a, b)
-        }
+        lattice(a, b, union: true)
     }
 
     public static func makeIntersection(_ a: SymbolicRegex, _ b: SymbolicRegex) -> SymbolicRegex {
-        if a == b { return a }
-        switch (a, b) {
-            case (.emptySet, _), (_, .emptySet): return .emptySet
-            case (.complement(.emptySet), _): return b
-            case (_, .complement(.emptySet)): return a
-            case (.byteSet(let m1), .byteSet(let m2)):
-                let m = ByteMask256(w0: m1.w0 & m2.w0, w1: m1.w1 & m2.w1, w2: m1.w2 & m2.w2, w3: m1.w3 & m2.w3)
-                return m.isEmpty ? .emptySet : .byteSet(m)
-            default: return .intersection(a, b)
+        lattice(a, b, union: false)
+    }
+
+    /// `a | b` (`union`) or `a & b`: both idempotent, with `∅` and `~∅` trading the roles of identity and absorbing
+    /// element, and two byte sets folded into one.
+    private static func lattice(_ a: SymbolicRegex, _ b: SymbolicRegex, union: Bool) -> SymbolicRegex {
+        let identity: SymbolicRegex = union ? .emptySet : .complement(.emptySet)
+        let absorbing: SymbolicRegex = union ? .complement(.emptySet) : .emptySet
+        if a == b || b == identity { return a }
+        if a == identity { return b }
+        if a == absorbing || b == absorbing { return absorbing }
+        if case .byteSet(let m1) = a, case .byteSet(let m2) = b {
+            let mask = union ? m1.union(m2) : m1.intersection(m2)
+            return mask.isEmpty ? .emptySet : .byteSet(mask)
         }
+        return union ? .union(a, b) : .intersection(a, b)
     }
 
     public static func makeComplement(_ inner: SymbolicRegex) -> SymbolicRegex {
@@ -227,61 +235,5 @@ public indirect enum SymbolicRegex: Hashable, Sendable {
             case .lookahead:
                 return eliminatingLookaheads().derivative(by: byte)
         }
-    }
-}
-
-/// Memoized lazy DFA driver for ``SymbolicRegex`` (RE#, POPL 2025): caches `(stateID, byte) -> nextStateID`
-/// transitions so repeated bytes execute in a single flat array lookup (**guaranteed $O(n)$ linear time**).
-public struct SymbolicRegexMatcher: Sendable {
-    private var states: [SymbolicRegex]
-    private var stateIndex: [SymbolicRegex: Int]
-    private var nullable: [Bool]
-    private var transitions: [[Int]]
-    private let deadStateID: Int
-    private let maxStates: Int
-
-    public init(_ regex: SymbolicRegex, maxStates: Int = 4096) {
-        let normalized = regex.eliminatingLookaheads()
-        self.maxStates = Swift.max(16, maxStates)
-        self.states = [.emptySet]
-        self.stateIndex = [.emptySet: 0]
-        self.nullable = [false]
-        self.transitions = [[Int](repeating: 0, count: 256)]
-        self.deadStateID = 0
-        _ = intern(normalized)
-    }
-
-    /// Returns `true` iff the entire `bytes` sequence matches the compiled symbolic regex (guaranteed $O(n)$).
-    public mutating func wholeMatch(_ bytes: [UInt8]) -> Bool {
-        var state = states.count > 1 ? 1 : 0
-        for byte in bytes {
-            if state == deadStateID { return false }
-            let next = transitions[state][Int(byte)]
-            if next >= 0 {
-                state = next
-            } else {
-                let deriv = states[state].derivative(by: byte)
-                let target = intern(deriv)
-                transitions[state][Int(byte)] = target
-                state = target
-            }
-        }
-        return nullable[state]
-    }
-
-    /// Convenience `String` whole-match overload.
-    public mutating func wholeMatch(_ text: String) -> Bool {
-        wholeMatch(Array(text.utf8))
-    }
-
-    private mutating func intern(_ expr: SymbolicRegex) -> Int {
-        if let existing = stateIndex[expr] { return existing }
-        guard states.count < maxStates else { return deadStateID }
-        let id = states.count
-        states.append(expr)
-        stateIndex[expr] = id
-        nullable.append(expr.isNullable)
-        transitions.append([Int](repeating: -1, count: 256))
-        return id
     }
 }
