@@ -45,15 +45,18 @@ public indirect enum SymbolicRegex: Hashable, Sendable {
         }
 
         public init(byte: UInt8) {
-            var words: (UInt64, UInt64, UInt64, UInt64) = (0, 0, 0, 0)
+            var m0: UInt64 = 0
+            var m1: UInt64 = 0
+            var m2: UInt64 = 0
+            var m3: UInt64 = 0
             let bit: UInt64 = 1 &<< UInt64(byte & 63)
             switch byte >> 6 {
-                case 0: words.0 = bit
-                case 1: words.1 = bit
-                case 2: words.2 = bit
-                default: words.3 = bit
+                case 0: m0 = bit
+                case 1: m1 = bit
+                case 2: m2 = bit
+                default: m3 = bit
             }
-            self.init(w0: words.0, w1: words.1, w2: words.2, w3: words.3)
+            self.init(w0: m0, w1: m1, w2: m2, w3: m3)
         }
 
         public init(bytes: [UInt8]) {
