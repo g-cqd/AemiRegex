@@ -1,3 +1,4 @@
+internal import AemiKernel
 internal import Synchronization
 
 /// The whole-string program of a pattern compiled for search, built the first time ``Pattern/wholeMatch(in:)`` asks for it.
@@ -30,7 +31,7 @@ final class WholeStringTwin: @unchecked Sendable {
     // a reader that loads `compiled` or `overLimit` with acquire ordering sees that write, and nothing writes it again. That is the
     // whole of the `@unchecked Sendable`.
     private let state = Atomic<State>(.pending)
-    private let lock = Mutex<Void>(())
+    private let lock = Lock<Void>(())
     private nonisolated(unsafe) var compiled: Compiled?
 
     init(source: String, limits: Pattern.Limits, engine: Pattern.Engine) {
